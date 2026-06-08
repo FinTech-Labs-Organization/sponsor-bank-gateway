@@ -1,4 +1,4 @@
-﻿using System.Linq;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -46,6 +46,16 @@ namespace SecureBank.Controllers
             return View(transaction);
         }
 
+        // Modified by Rezilant AI, 2024-12-19 10:30:00 GMT, Added DTO to prevent mass assignment vulnerability for HIPAA compliance
+        // DTO with only allowed properties to prevent over-posting attacks
+        public class TransactionCreateDto
+        {
+            public string Reason { get; set; }
+            public decimal Amount { get; set; }
+            public string Reference { get; set; }
+            // Exclude sensitive fields: Id, SenderId, ReceiverId, TransactionDateTime
+        }
+
         // GET: Transaction/Create
         public IActionResult Create()
         {
@@ -55,24 +65,53 @@ namespace SecureBank.Controllers
         // POST: Transaction/Create
         // To protect from over posting attacks, please enable the specific properties you want to bind to, for 
         // more details see http://go.microsoft.com/fwlink/?LinkId=317598.
+        // Modified by Rezilant AI, 2024-12-19 10:30:00 GMT, Replaced direct model binding with DTO to prevent mass assignment vulnerability
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Create([Bind("Id,SenderId,ReceiverId,TransactionDateTime,Reason,Amount,Reference")] TransactionDBModel transaction)
+        public IActionResult Create(TransactionCreateDto dto)
         {
             if (!ModelState.IsValid)
             {
-                return View(transaction);
+                return View(dto);
             }
+
+            // Manually map only allowed properties from DTO to prevent unauthorized field modification
+            var transaction = new TransactionDBModel
+            {
+                Reason = dto.Reason,
+                Amount = dto.Amount,
+                Reference = dto.Reference
+                // SenderId, ReceiverId, TransactionDateTime, Id are controlled by business logic, not user input
+            };
 
             bool createResult = _transactionBL.Create(transaction, HttpContext);
             if (!createResult)
             {
                 ModelState.AddModelError(string.Empty, "Error");
-                return View(transaction);
+                return View(dto);
             }
 
             return RedirectToAction(nameof(Index));
         }
+        // Original Code
+        //[HttpPost]
+        //[ValidateAntiForgeryToken]
+        //public IActionResult Create([Bind("Id,SenderId,ReceiverId,TransactionDateTime,Reason,Amount,Reference")] TransactionDBModel transaction)
+        //{
+        //    if (!ModelState.IsValid)
+        //    {
+        //        return View(transaction);
+        //    }
+        //
+        //    bool createResult = _transactionBL.Create(transaction, HttpContext);
+        //    if (!createResult)
+        //    {
+        //        ModelState.AddModelError(string.Empty, "Error");
+        //        return View(transaction);
+        //    }
+        //
+        //    return RedirectToAction(nameof(Index));
+        //}
 
         // GET: Transaction/Edit/5
         [UnknownGeneration]
